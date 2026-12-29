@@ -348,7 +348,7 @@ void main() {
     );
     expect((readIndex()['repositories'] as Map)['Otzaria/SeforimLibrary'], {
       'releases': 'api/Otzaria/SeforimLibrary/releases.json',
-      'latest': 'v10',
+      'latest': 'v11',
     });
   });
 
@@ -433,7 +433,7 @@ void main() {
     expect(logs, contains(contains('v2/* left out: the tag is listed twice')));
   });
 
-  test('only prereleases: no latest; no date: no date keys', () async {
+  test('a prerelease is listed as regular; no date: no date keys', () async {
     asset('assets/v2/a.bin', 1);
     writeReleases([
       release(
@@ -448,7 +448,9 @@ void main() {
 
     expect((readIndex()['repositories'] as Map)['Otzaria/SeforimLibrary'], {
       'releases': 'api/Otzaria/SeforimLibrary/releases.json',
+      'latest': 'v2',
     });
+    expect((readReleases().single as Map)['prerelease'], isFalse);
     final json = readReleases().single as Map;
     expect(json.containsKey('created_at'), isFalse);
     expect(json.containsKey('published_at'), isFalse);

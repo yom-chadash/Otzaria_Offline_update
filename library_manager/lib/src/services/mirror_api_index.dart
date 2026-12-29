@@ -526,7 +526,8 @@ class MirrorApiIndexWriter {
       kept.add((
         MirrorApiRelease(
           tag: release.tag,
-          prerelease: release.isPrerelease,
+          // Otzaria skips library Pre-releases, so this branch lists them as regular.
+          prerelease: false,
           publishedAt: release.publishedAt?.toUtc().toIso8601String(),
           assets: assets,
         ),

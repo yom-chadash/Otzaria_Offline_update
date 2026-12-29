@@ -10,7 +10,7 @@ import 'package:test/test.dart';
 
 http.Client _mockReleasesResponse(List<Map<String, dynamic>> releases) {
   return MockClient((request) async {
-    expect(request.url.path, '/repos/Otzaria/otzaria/releases/latest');
+    expect(request.url.path, '/repos/Otzaria/otzaria/releases');
     return http.Response(_encodeLatestFixture(releases), 200);
   });
 }
@@ -87,39 +87,41 @@ OtzariaRelease _release({
 }
 
 void main() {
-  test(
-      'only the explicitly selected Latest is queried, even below another published version',
-      () async {
-    final requests = <Uri>[];
+  Future<String> latestOf(List<Map<String, dynamic>> releases) async {
     final client = OtzariaReleaseClient(
       platform: OtzariaTargetPlatform.windows,
-      httpClient: MockClient((request) async {
-        requests.add(request.url);
-        expect(request.url.path, '/repos/Otzaria/otzaria/releases/latest');
-        return http.Response(jsonEncode(_fakeRelease(tag: '1.0.0')), 200);
-      }),
+      httpClient: _mockReleasesResponse(releases),
     );
     addTearDown(client.dispose);
-    expect((await client.fetchLatestRelease()).latest!.tagName, '1.0.0');
-    expect(requests, hasLength(1));
-  });
-  for (final flag in ['prerelease', 'draft']) {
-    test('an invalid Latest $flag cannot fall back to another release',
-        () async {
-      final client = OtzariaReleaseClient(
-        platform: OtzariaTargetPlatform.windows,
-        httpClient: MockClient((_) async => http.Response(
-            jsonEncode({
-              ..._fakeRelease(tag: '1.0.0'),
-              flag: true,
-            }),
-            200)),
-      );
-      addTearDown(client.dispose);
-      await expectLater(
-          client.fetchLatestRelease(), throwsA(isA<GithubApiException>()));
-    });
+    return (await client.fetchLatestRelease()).latest!.tagName;
   }
+
+  test('a newer prerelease wins over the stable release', () async {
+    final tag = await latestOf([
+      _fakeRelease(tag: '0.9.98'),
+      _fakeRelease(tag: '0.9.99', prerelease: true),
+    ]);
+    expect(tag, '0.9.99');
+  });
+
+  test('a later stable hotfix does not hide a higher prerelease', () async {
+    final tag = await latestOf([
+      {
+        ..._fakeRelease(tag: '0.9.98.4'),
+        'published_at': '2026-03-01T00:00:00Z',
+      },
+      _fakeRelease(tag: '0.9.99', prerelease: true),
+    ]);
+    expect(tag, '0.9.99');
+  });
+
+  test('a newer build of the same version wins', () async {
+    final tag = await latestOf([
+      _fakeRelease(tag: '0.9.97+769', prerelease: true),
+      _fakeRelease(tag: '0.9.97+789'),
+    ]);
+    expect(tag, '0.9.97+789');
+  });
 
   group('OtzariaReleaseClient (Windows)', () {
     test('release בלי אסט מתאים מדולג במקום להפיל את הבדיקה', () async {
@@ -133,8 +135,7 @@ void main() {
         ]),
       );
 
-      await expectLater(client.fetchLatestRelease(),
-          throwsA(isA<NoInstallerAssetException>()));
+      expect((await client.fetchLatestRelease()).latest!.tagName, '0.9.98');
     });
 
     test('selects the plain windows.exe, never the 2GB FULL installer',
@@ -171,7 +172,7 @@ void main() {
   });
 
   group('OtzariaReleaseClient — הבקשה עצמה', () {
-    test('שולח User-Agent (בלעדיו GitHub מחזיר 403) ומבקש Latest בלבד',
+    test('שולח User-Agent (בלעדיו GitHub מחזיר 403) ומבקש את רשימת ה-releases',
         () async {
       late http.Request captured;
       final client = OtzariaReleaseClient(
@@ -191,7 +192,7 @@ void main() {
       expect(captured.headers['User-Agent'], isNotEmpty);
       expect(captured.headers['Accept'], 'application/vnd.github+json');
       expect(captured.headers['X-GitHub-Api-Version'], '2022-11-28');
-      expect(captured.url.path, '/repos/Otzaria/otzaria/releases/latest');
+      expect(captured.url.path, '/repos/Otzaria/otzaria/releases');
     });
 
     test('סטטוס לא תקין הופך ל-GithubApiException עם ההודעה מ-l10n', () async {
@@ -266,8 +267,7 @@ void main() {
         ]),
       );
 
-      await expectLater(client.fetchLatestRelease(),
-          throwsA(isA<NoInstallerAssetException>()));
+      expect((await client.fetchLatestRelease()).latest!.tagName, '0.9.98');
     });
 
     test('שומר את תיאור ה-release הגולמי כשיש כזה', () async {
@@ -429,15 +429,4 @@ void main() {
   });
 }
 
-String _encodeLatestFixture(Object? value) {
-  if (value is List &&
-      value.isNotEmpty &&
-      value.first is Map &&
-      (value.first as Map).containsKey('tag_name')) {
-    final candidates = value
-        .whereType<Map>()
-        .where((r) => r['prerelease'] != true && r['draft'] != true);
-    value = candidates.isEmpty ? value.first : candidates.first;
-  }
-  return jsonEncode(value);
-}
+String _encodeLatestFixture(Object? value) => jsonEncode(value);

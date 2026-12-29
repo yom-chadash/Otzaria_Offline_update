@@ -486,6 +486,28 @@ void main() {
       expect(await mirror.lacksArm64Installers(), isFalse);
     });
 
+    test('a mirrored prerelease is read back from the drive', () async {
+      final tempDir = await Directory.systemTemp.createTemp(
+        'otzaria-mirror-sync-test',
+      );
+      addTearDown(() => tempDir.delete(recursive: true));
+
+      final mirror = await mirrorFor(
+        releasesHttpClient: mockReleases([
+          releaseJson('0.9.97', prerelease: true),
+          releaseJson('0.9.90', prerelease: false),
+        ]),
+        changelogHttpClient: MockClient((_) async => http.Response('', 404)),
+        tempDir: tempDir,
+      );
+
+      await mirror.sync();
+
+      final latest = (await mirror.load()).latest!.release;
+      expect(latest.tagName, '0.9.97');
+      expect(latest.isPrerelease, isTrue);
+    });
+
     test('סנכרון מנקה קובצי התקנה של גרסאות שכבר לא רלוונטיות', () async {
       final tempDir = await Directory.systemTemp.createTemp(
         'otzaria-mirror-sync-test',
@@ -510,7 +532,7 @@ void main() {
         p.join(tempDir.path, 'installers'),
       ).listSync().map((e) => p.basename(e.path)).toList()
         ..sort();
-      expect(kept, ['0.9.90']);
+      expect(kept, ['0.9.97']);
       expect(stale.existsSync(), isFalse);
     });
 
@@ -519,12 +541,6 @@ void main() {
       late int downloads;
 
       final releases = [
-        releaseJson(
-          '0.9.97',
-          prerelease: true,
-          publishedAt: '2026-01-02T00:00:00Z',
-          withMac: true,
-        ),
         releaseJson(
           '0.9.96',
           prerelease: false,
@@ -641,15 +657,4 @@ void main() {
   });
 }
 
-String _encodeLatestFixture(Object? value) {
-  if (value is List &&
-      value.isNotEmpty &&
-      value.first is Map &&
-      (value.first as Map).containsKey('tag_name')) {
-    final candidates = value
-        .whereType<Map>()
-        .where((r) => r['prerelease'] != true && r['draft'] != true);
-    value = candidates.isEmpty ? value.first : candidates.first;
-  }
-  return jsonEncode(value);
-}
+String _encodeLatestFixture(Object? value) => jsonEncode(value);

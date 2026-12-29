@@ -301,15 +301,4 @@ void main() {
   });
 }
 
-String _encodeLatestFixture(Object? value) {
-  if (value is List &&
-      value.isNotEmpty &&
-      value.first is Map &&
-      (value.first as Map).containsKey('tag_name')) {
-    final candidates = value
-        .whereType<Map>()
-        .where((r) => r['prerelease'] != true && r['draft'] != true);
-    value = candidates.isEmpty ? value.first : candidates.first;
-  }
-  return jsonEncode(value);
-}
+String _encodeLatestFixture(Object? value) => jsonEncode(value);

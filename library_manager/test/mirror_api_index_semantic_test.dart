@@ -207,12 +207,12 @@ void main() {
     }
   });
 
-  test('a prerelease library makes its vectors a prerelease too', () async {
+  test('a prerelease library and its vectors are listed as regular', () async {
     writeLibrary([tag, older], prereleases: {tag});
     putVectors();
     await writeAll();
-    expect(releaseOf(vectorsTag)['prerelease'], isTrue);
-    expect(releaseOf(tag)['prerelease'], isTrue);
+    expect(releaseOf(vectorsTag)['prerelease'], isFalse);
+    expect(releaseOf(tag)['prerelease'], isFalse);
     expect(releaseOf(older)['prerelease'], isFalse);
   });
 

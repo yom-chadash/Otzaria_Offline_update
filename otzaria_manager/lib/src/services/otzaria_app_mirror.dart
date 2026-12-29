@@ -183,15 +183,13 @@ class OtzariaAppMirror {
     Object? raw,
     OtzariaArch arch,
   ) async {
-    if (raw is! Map<String, dynamic> || raw['isPrerelease'] == true) {
-      return null;
-    }
+    if (raw is! Map<String, dynamic>) return null;
 
     final OtzariaRelease release;
     final String installerPath;
     try {
       release = OtzariaRelease.fromJson(raw);
-      if (release.isDraft || release.isPrerelease) return null;
+      if (release.isDraft) return null;
       final relative = raw['installerPath'];
       if (relative is! String || relative.isEmpty) return null;
       installerPath = p.joinAll([

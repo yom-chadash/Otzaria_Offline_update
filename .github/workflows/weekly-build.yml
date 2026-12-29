@@ -1,0 +1,85 @@
+name: Weekly build (Pre-release)
+
+on:
+  schedule:
+    - cron: '0 2 * * 0' # Sunday 02:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weekly-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Merge upstream main and build for Windows
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Merge the latest upstream main
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch https://github.com/Otzaria/Otzaria_Offline_update.git main
+          git merge --no-edit FETCH_HEAD
+
+      # GITHUB_TOKEN may not push upstream changes to workflow files; the build still goes on.
+      - name: Save the merge to this branch
+        shell: bash
+        run: |
+          git push origin "HEAD:${GITHUB_REF_NAME}" ||
+            echo "::warning::The merge was built but not pushed. Merge upstream main into ${GITHUB_REF_NAME} by hand."
+
+      - name: Read what to build
+        id: source
+        shell: bash
+        run: |
+          version=$(sed -n 's/^ *flutter-version: *//p' .github/workflows/build-exe.yml | tr -d '\r')
+          test -n "$version"
+          echo "flutter=$version" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # The build steps below mirror build-exe.yml.
+      - name: Ensure unzip is available (flutter-action needs it on Windows)
+        shell: bash
+        run: command -v unzip >/dev/null 2>&1 || choco install unzip -y --no-progress
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ steps.source.outputs.flutter }}
+          cache: true
+          pub-cache-key: flutter-pub-:os:-:channel:-:version:-:arch:-:hash:-manual-windows
+      - run: flutter config --enable-windows-desktop
+      - run: flutter create --no-pub --platforms=windows .
+        working-directory: launcher_app
+      - name: Restore the lock and metadata flutter create rewrites
+        shell: bash
+        working-directory: launcher_app
+        run: git checkout -- pubspec.lock .metadata
+      - run: flutter pub get --enforce-lockfile
+        working-directory: launcher_app
+      - name: Locks unchanged by create/pub get
+        shell: bash
+        working-directory: launcher_app
+        run: git diff --exit-code -- pubspec.lock
+      - run: flutter build windows --release --no-pub
+        working-directory: launcher_app
+      - name: Package portable build
+        shell: pwsh
+        working-directory: launcher_app
+        run: .\windows_stub\package.ps1
+        env:
+          PAYLOAD_BUILD_ID: ${{ steps.source.outputs.commit }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: launcher_app-windows-portable
+          path: launcher_app/build/*.exe
+          if-no-files-found: error
+          compression-level: 0

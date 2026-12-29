@@ -123,6 +123,7 @@ class AppSession extends ChangeNotifier {
     _library = LibraryModuleController(
       dataDir: dataDir,
       stateDir: stateFilesDir,
+      allowPrerelease: true,
       otzariaLaunchPath: () async => _otzaria.launchPath,
       otzariaAppVersion: () async => _otzaria.currentVersion,
       mirroredReadableDbSchema: () => _otzaria.mirroredReadableDbSchema(),

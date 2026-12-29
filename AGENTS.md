@@ -1453,9 +1453,9 @@ later `waiting_for_user`. The pending request survives a closed tool
 
 ### 5.5 The Otzaria app: detect, install, version
 
-**Only GitHub Latest is an Otzaria update target.**
-`OtzariaReleaseClient.fetchLatestRelease` requests `/releases/latest`; a plain
-release elsewhere in the list is not eligible. There is one installer per
+**This branch also installs Pre-releases.** `fetchLatestRelease` lists the
+releases and takes the highest non-draft version with an installer for the
+platform; the library runs with `allowPrerelease: true`. There is one installer per
 platform/architecture and no user-selectable channel. App mirror schema 3 and
 launcher mirror schema 2 record `source: github-latest` per platform. Older
 metadata must be refreshed online before it can install; reading it preserves
