@@ -28,7 +28,22 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git fetch https://github.com/Otzaria/Otzaria_Offline_update.git main
-          git merge --no-edit FETCH_HEAD
+          # Tests and AGENTS.md are not in the exe, so their conflicts go upstream's way.
+          git config merge.upstream.driver 'git merge-file --theirs %A %O %B'
+          mkdir -p .git/info
+          printf '%s merge=upstream\n' '/AGENTS.md' '**/test/**' >> .git/info/attributes
+          git merge --no-edit FETCH_HEAD || {
+            git rev-parse -q --verify MERGE_HEAD
+            # The driver is not asked about files upstream deleted.
+            git diff --name-only --diff-filter=U | while IFS= read -r file; do
+              case "$file" in
+                AGENTS.md | test/* | */test/*)
+                  git checkout --theirs -- "$file" && git add -- "$file" || git rm -q -- "$file"
+                  ;;
+              esac
+            done
+            git commit --no-edit
+          }
 
       # GITHUB_TOKEN may not push upstream changes to workflow files; the build still goes on.
       - name: Save the merge to this branch
