@@ -1455,7 +1455,8 @@ later `waiting_for_user`. The pending request survives a closed tool
 
 **This branch also installs Pre-releases.** `fetchLatestRelease` lists the
 releases and takes the highest non-draft version with an installer for the
-platform; the library runs with `allowPrerelease: true`. There is one installer per
+platform; the library runs with `allowPrerelease: true`, and the download is not
+capped by the schema the drive's Otzaria reads (applying still is). There is one installer per
 platform/architecture and no user-selectable channel. App mirror schema 3 and
 launcher mirror schema 2 record `source: github-latest` per platform. Older
 metadata must be refreshed online before it can install; reading it preserves

@@ -327,6 +327,22 @@ void main() {
     });
   });
 
+  test('a version the drive already holds is not offered again', () async {
+    controller.dispose();
+    controller = LibraryModuleController(
+      dataDir: tempDir.path,
+      manager: _NeedsNewerOtzariaManager(tempDir.path),
+    );
+    await controller.checkForUpdate();
+    controller.targetVersion = 30;
+
+    controller.onlineLatestVersion = 31;
+    expect(controller.hasOnlineLibraryUpdate, isFalse);
+
+    controller.onlineLatestVersion = 32;
+    expect(controller.hasOnlineLibraryUpdate, isTrue);
+  });
+
   group('ספרייה שדורשת אוצריא חדשה יותר', () {
     Future<String?> blockedMessage(String? mirroredOtzaria) async {
       controller.dispose();

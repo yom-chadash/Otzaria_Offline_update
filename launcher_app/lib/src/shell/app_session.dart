@@ -126,7 +126,7 @@ class AppSession extends ChangeNotifier {
       allowPrerelease: true,
       otzariaLaunchPath: () async => _otzaria.launchPath,
       otzariaAppVersion: () async => _otzaria.currentVersion,
-      mirroredReadableDbSchema: () => _otzaria.mirroredReadableDbSchema(),
+      // No mirroredReadableDbSchema: download even what the drive's Otzaria can't read.
       mirroredAppTags: () => _otzaria.mirroredAppTags(),
       mirroredOtzariaUpdate: () async =>
           _otzaria.status == OtzariaModuleStatus.updateAvailable

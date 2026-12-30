@@ -741,6 +741,8 @@ class LibraryModuleController extends ChangeNotifier
     // למחשב הזה במקום לכונן, ולכן כונן ריק במחשב שיש עליו אוצריא מעודכנת
     // קיבל "אין עדכונים", בלי כפתור הורדה ועם דילוג ב-downloadAll.
     if (mirrorMissing || mirrorDamaged) return true;
+    // The drive may hold more than this computer's Otzaria reads.
+    if (online <= (_lastCheck?.latestVersion ?? 0)) return false;
     final mirrored = targetVersion ?? localVersion ?? 0;
     return online > mirrored;
   }
